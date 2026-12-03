@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI SQL Studio v1.0</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background-color: #0d1117;
+            color: #c9d1d9;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        header {
+            background-color: #161b22;
+            border-bottom: 1px solid #30363d;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo {
+            font-size: 18px;
+            font-weight: bold;
+            color: #58a6ff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .status-badge {
+            background: #238636;
+            color: #fff;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .main-container {
+            display: flex;
+            flex: 1;
+            gap: 15px;
+            padding: 15px;
+            overflow: hidden;
+        }
+        /* Sidebar - Upload & Prompt DB */
+        sidebar {
+            width: 300px;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            overflow-y: auto;
+        }
+        .section-title {
+            font-size: 13px;
+            font-weight: bold;
+            color: #8b949e;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .upload-box, .prompt-db-box {
+            background: #0d1117;
+            border: 1px dashed #30363d;
+            padding: 12px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        input[type="file"] {
+            font-size: 11px;
+            color: #8b949e;
+        }
+        textarea {
+            width: 100%;
+            height: 70px;
+            background: #161b22;
+            color: #c9d1d9;
+            border: 1px solid #30363d;
+            border-radius: 4px;
+            padding: 8px;
+            font-size: 12px;
+            resize: none;
+        }
+        textarea:focus, input:focus, select:focus {
+            outline: none;
+            border-color: #58a6ff;
+        }
+        .btn {
+            background: #238636;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 12px;
+            transition: background 0.2s;
+            text-align: center;
+        }
+        .btn:hover {
+            background: #2ea043;
+        }
+        .btn-blue {
+            background: #1f6feb;
+        }
+        .btn-blue:hover {
+            background: #388bfd;
+        }
+        .btn-red {
+            background: #da3633;
+        }
+        .btn-red:hover {
+            background: #f85149;
+        }
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+        /* Center Area - Natural Language Query */
+        .workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            overflow: hidden;
+            min-width: 0;
+        }
+        .query-card {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .results-card {
+            flex: 1;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-height: 0;
+        }
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+        }
+        .view-tabs {
+            display: flex;
+            gap: 4px;
+        }
+        .tab {
+            background: #21262d;
+            color: #8b949e;
+            border: 1px solid #30363d;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .tab:hover {
+            color: #f0f6fc;
+        }
+        .tab.active {
+            background: #1f6feb;
+            border-color: #1f6feb;
+            color: #fff;
+        }
+        .table-responsive {
+            flex: 1;
+            overflow: auto;
+            margin-top: 10px;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            min-height: 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+        }
+        th, td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #30363d;
+        }
+        th {
+            background: #21262d;
+            color: #f0f6fc;
+            position: sticky;
+            top: 0;
+        }
+        tr:hover {
+            background: #1f242c;
+        }
+        .sql-output-box {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            padding: 10px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 12px;
+            color: #7ee787;
+            margin-top: 8px;
+            white-space: pre-wrap;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        /* Chart view */
+        .chart-view {
+            flex: 1;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 10px;
+            min-height: 0;
+        }
+        .chart-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            font-size: 12px;
+            color: #8b949e;
+        }
+        .chart-controls label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        select {
+            background: #0d1117;
+            color: #c9d1d9;
+            border: 1px solid #30363d;
+            border-radius: 4px;
+            padding: 4px 6px;
+            font-size: 12px;
+        }
+        .chart-box {
+            flex: 1;
+            position: relative;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 10px;
+            min-height: 180px;
+        }
+        .chart-msg {
+            position: absolute;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            color: #8b949e;
+            font-size: 13px;
+        }
+        /* Right Panel - History */
+        history-panel {
+            width: 280px;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+        #historyList {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .history-empty {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #8b949e;
+            font-size: 12px;
+            text-align: center;
+        }
+        .history-item {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 8px 10px;
+            cursor: pointer;
+        }
+        .history-item:hover {
+            border-color: #58a6ff;
+        }
+        .h-q {
+            font-size: 12px;
+            color: #c9d1d9;
+            word-break: break-word;
+        }
+        .h-t {
+            font-size: 10px;
+            color: #8b949e;
+            margin-top: 3px;
+        }
+        .alert-box {
+            margin-top: 8px;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            display: none;
+            word-break: break-word;
+        }
+        .alert-error {
+            background: rgba(248, 81, 73, 0.15);
+            border: 1px solid #f85149;
+            color: #ff7b72;
+        }
+        .alert-success {
+            background: rgba(46, 160, 67, 0.15);
+            border: 1px solid #2ea043;
+            color: #7ee787;
+        }
+        /* Auth overlay (login / sign up / guest) */
+        .auth-overlay {
+            position: fixed; inset: 0; background: rgba(1,4,9,0.92);
+            display: flex; align-items: center; justify-content: center; z-index: 1000;
+        }
+        .auth-card {
+            background: #161b22; border: 1px solid #30363d; border-radius: 10px;
+            padding: 28px; width: 340px; display: flex; flex-direction: column; gap: 12px;
+        }
+        .auth-card h2 { color: #58a6ff; font-size: 18px; text-align: center; }
+        .auth-card input[type="text"], .auth-card input[type="password"] {
+            width: 100%; background: #0d1117; color: #c9d1d9; border: 1px solid #30363d;
+            border-radius: 4px; padding: 10px; font-size: 13px;
+        }
+        .auth-link { color: #58a6ff; font-size: 12px; text-align: center; cursor: pointer; }
+        .auth-divider { text-align: center; color: #8b949e; font-size: 11px; }
+    </style>
+</head>
+<body>
+
+    <!-- Login / Sign up / Guest overlay -->
+    <div id="authOverlay" class="auth-overlay">
+        <div class="auth-card">
+            <h2 id="authTitle">>_ AI_SQL_STUDIO Login</h2>
+            <input type="text" id="authUser" placeholder="Username">
+            <input type="password" id="authPass" placeholder="Password">
+            <button class="btn btn-blue" id="authSubmitBtn" onclick="submitAuth()">Login</button>
+            <div class="auth-link" id="authToggle" onclick="toggleAuthMode()">Don't have an account? Sign up</div>
+            <div class="auth-divider">— or —</div>
+            <button class="btn" style="background:#30363d;" onclick="continueAsGuest()">Use as Guest</button>
+            <div id="authAlert" class="alert-box"></div>
+        </div>
+    </div>
+
+    <header>
+        <div class="logo">
+            <span>>_ AI_SQL_STUDIO v1.0</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <span class="status-badge">● Connected: MySQL</span>
+            <span id="userLabel" style="font-size: 13px; color: #8b949e;">👤 ...</span>
+            <button onclick="logout()" style="background: #da3633; color: white; border: none; padding: 5px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; font-weight: bold;">Logout</button>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- Sidebar: Upload Database or Create via Prompt -->
+        <sidebar>
+            <div>
+                <div class="section-title">Upload Database File</div>
+                <div class="upload-box">
+                    <input type="file" id="dbFile" accept=".sql">
+                    <button class="btn" onclick="uploadDatabase()">Upload & Execute</button>
+                </div>
+            </div>
+
+            <div>
+                <div class="section-title">Or Create DB via Prompt</div>
+                <div class="prompt-db-box">
+                    <textarea id="dbPromptInput" placeholder="e.g., Create table employees with columns name and salary, insert 2 rows..."></textarea>
+                    <button class="btn btn-blue" id="createDbBtn" onclick="createDbFromPrompt()">Generate & Build DB</button>
+                </div>
+            </div>
+
+            <div>
+                <div class="section-title">Start Fresh</div>
+                <button class="btn btn-red" id="resetDbBtn" style="width:100%;" onclick="resetDatabase()">Delete All Tables (Start Fresh)</button>
+            </div>
+
+            <div id="sidebarAlert" class="alert-box"></div>
+        </sidebar>
+
+        <!-- Workspace: Natural Language Query & Results -->
+        <div class="workspace">
+            <div class="query-card">
+                <div class="section-title">Natural Language Prompt</div>
+                <textarea id="queryInput" style="height: 60px;" placeholder="Type your question in plain English (e.g., 'Show all users with Admin role')... Ctrl+Enter to run"></textarea>
+                <button class="btn btn-blue" id="runQueryBtn" onclick="runAiQuery()">Generate & Execute SQL</button>
+            </div>
+
+            <div class="results-card">
+                <div class="section-title">Generated SQL Query</div>
+                <div id="sqlOutputBox" class="sql-output-box">-- Generated SQL will appear here...</div>
+
+                <div class="results-header">
+                    <div class="section-title" style="margin: 0;">Execution Results</div>
+                    <div class="view-tabs">
+                        <button id="tabTable" class="tab active" onclick="setView('table')">Table</button>
+                        <button id="tabChart" class="tab" onclick="setView('chart')">Chart</button>
+                    </div>
+                </div>
+
+                <!-- Table view -->
+                <div id="tableView" class="table-responsive">
+                    <table id="resultsTable">
+                        <thead>
+                            <tr id="tableHeader">
+                                <th>No results loaded</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                            <tr>
+                                <td style="text-align: center; color: #8b949e;">Run a query or upload a database to see data.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Chart view -->
+                <div id="chartView" class="chart-view">
+                    <div class="chart-controls">
+                        <label>Type
+                            <select id="chartType" onchange="drawChart()">
+                                <option value="bar">Bar</option>
+                                <option value="line">Line</option>
+                                <option value="pie">Pie</option>
+                                <option value="doughnut">Doughnut</option>
+                            </select>
+                        </label>
+                        <label>Labels
+                            <select id="chartX" onchange="drawChart()"></select>
+                        </label>
+                        <label>Values
+                            <select id="chartY" onchange="drawChart()"></select>
+                        </label>
+                    </div>
+                    <div class="chart-box">
+                        <canvas id="chartCanvas"></canvas>
+                        <div id="chartMsg" class="chart-msg"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel: History -->
+        <history-panel>
+            <div class="section-title">Query History</div>
+            <div id="historyList">
+                <div class="history-empty">No past queries logged.</div>
+            </div>
+        </history-panel>
+    </div>
+
+    <script>
+        // Escape text so data can never break the page
+        function esc(v) {
+            return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        // ---------- Auth ----------
+        let authMode = 'login';
+
+        function toggleAuthMode() {
+            authMode = authMode === 'login' ? 'register' : 'login';
+            document.getElementById('authTitle').innerText = authMode === 'login' ? '>_ AI_SQL_STUDIO Login' : '>_ Create Account';
+            document.getElementById('authSubmitBtn').innerText = authMode === 'login' ? 'Login' : 'Sign Up';
+            document.getElementById('authToggle').innerText = authMode === 'login'
+                ? "Don't have an account? Sign up" : 'Already have an account? Login';
+        }
+
+        function showAuthAlert(msg) {
+            const a = document.getElementById('authAlert');
+            a.style.display = 'block';
+            a.className = 'alert-box alert-error';
+            a.innerText = msg;
+        }
+
+        function applyUser(data) {
+            document.getElementById('userLabel').innerText = '👤 ' + data.username + (data.guest ? ' (guest)' : '');
+            document.getElementById('authOverlay').style.display = 'none';
+        }
+
+        async function submitAuth() {
+            const username = document.getElementById('authUser').value.trim();
+            const password = document.getElementById('authPass').value;
+            if (!username || !password) { showAuthAlert('Enter username and password.'); return; }
+            try {
+                const response = await fetch('/api/sql/' + (authMode === 'login' ? 'login' : 'register'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await response.json();
+                if (response.ok) { applyUser(data); } else { showAuthAlert(data.error || 'Authentication failed.'); }
+            } catch (err) {
+                showAuthAlert('Request failed: ' + err.message);
+            }
+        }
+
+        async function continueAsGuest() {
+            try {
+                const response = await fetch('/api/sql/guest', { method: 'POST' });
+                applyUser(await response.json());
+            } catch (err) {
+                showAuthAlert('Request failed: ' + err.message);
+            }
+        }
+
+        async function logout() {
+            try { await fetch('/api/sql/logout', { method: 'POST' }); } catch (e) {}
+            document.getElementById('authUser').value = '';
+            document.getElementById('authPass').value = '';
+            document.getElementById('authOverlay').style.display = 'flex';
+            alert('Logged out successfully');
+        }
+
+        // Press Enter in the login fields to submit
+        ['authUser', 'authPass'].forEach(id => {
+            document.getElementById(id).addEventListener('keydown', e => {
+                if (e.key === 'Enter') submitAuth();
+            });
+        });
+
+        // Ctrl+Enter in the query box to run
+        document.getElementById('queryInput').addEventListener('keydown', e => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) runAiQuery();
+        });
+
+        // Restore session on page load
+        (async function checkSession() {
+            try {
+                const response = await fetch('/api/sql/me');
+                const data = await response.json();
+                if (data.loggedIn) applyUser(data);
+            } catch (e) {}
+        })();
+
+        // ---------- Query history (kept in this browser tab) ----------
+        const queryHistory = [];
+
+        function addHistory(question) {
+            queryHistory.unshift({ q: question, t: new Date().toLocaleTimeString() });
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const box = document.getElementById('historyList');
+            if (queryHistory.length === 0) {
+                box.innerHTML = '<div class="history-empty">No past queries logged.</div>';
+                return;
+            }
+            box.innerHTML = queryHistory.map((h, i) =>
+                `<div class="history-item" onclick="useHistory(${i})">
+                    <div class="h-q">${esc(h.q)}</div>
+                    <div class="h-t">${esc(h.t)}</div>
+                </div>`
+            ).join('');
+        }
+
+        function useHistory(i) {
+            document.getElementById('queryInput').value = queryHistory[i].q;
+        }
+
+        // ---------- Sidebar ----------
+        function showSidebarAlert(message, isError = false) {
+            const alertBox = document.getElementById('sidebarAlert');
+            alertBox.style.display = 'block';
+            alertBox.className = 'alert-box ' + (isError ? 'alert-error' : 'alert-success');
+            alertBox.innerText = message;
+        }
+
+        // 1. Upload .sql file
+        async function uploadDatabase() {
+            const fileInput = document.getElementById('dbFile');
+            if (fileInput.files.length === 0) {
+                showSidebarAlert("Please select a .sql file first.", true);
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+
+            try {
+                showSidebarAlert("Processing and uploading script...", false);
+                const response = await fetch('/api/sql/upload-db', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    showSidebarAlert(data.message, false);
+                } else {
+                    showSidebarAlert(data.error || "Upload failed.", true);
+                }
+            } catch (err) {
+                showSidebarAlert("Request failed: " + err.message, true);
+            }
+        }
+
+        // 2. Create DB from Natural Language Prompt
+        async function createDbFromPrompt() {
+            const promptText = document.getElementById('dbPromptInput').value.trim();
+            if (!promptText) {
+                showSidebarAlert("Please enter a database creation prompt.", true);
+                return;
+            }
+
+            const btn = document.getElementById('createDbBtn');
+            btn.disabled = true;
+            try {
+                showSidebarAlert("AI is building your database schema...", false);
+                const response = await fetch('/api/sql/create-db-from-prompt', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: promptText })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    showSidebarAlert(data.message, false);
+                    document.getElementById('sqlOutputBox').innerText = data.generatedSql;
+                } else {
+                    showSidebarAlert(data.error || "Failed to create database.", true);
+                }
+            } catch (err) {
+                showSidebarAlert("Request failed: " + err.message, true);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // 3. Delete all tables so the next prompt starts from scratch
+        async function resetDatabase() {
+            if (!confirm("This permanently deletes ALL tables and data in the database. Continue?")) return;
+
+            const btn = document.getElementById('resetDbBtn');
+            btn.disabled = true;
+            try {
+                showSidebarAlert("Deleting all tables...", false);
+                const response = await fetch('/api/sql/reset-db', { method: 'POST' });
+                const data = await response.json();
+                if (response.ok) {
+                    showSidebarAlert(data.message, false);
+                    document.getElementById('sqlOutputBox').innerText = "-- Database is empty. Create a new one with a prompt.";
+                    renderTable([]);
+                } else {
+                    showSidebarAlert(data.error || "Reset failed.", true);
+                }
+            } catch (err) {
+                showSidebarAlert("Request failed: " + err.message, true);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // 4. Run Natural Language Query against MySQL
+        async function runAiQuery() {
+            const questionText = document.getElementById('queryInput').value.trim();
+            if (!questionText) {
+                alert("Please enter a question prompt.");
+                return;
+            }
+
+            const btn = document.getElementById('runQueryBtn');
+            btn.disabled = true;
+            try {
+                document.getElementById('sqlOutputBox').innerText = "Generating SQL via Gemini AI...";
+                const response = await fetch('/api/sql/query', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: questionText })
+                });
+                const data = await response.json();
+
+                if (!response.ok) {
+                    document.getElementById('sqlOutputBox').innerText = "-- " + (data.error || "Query execution failed.");
+                    return;
+                }
+
+                // Show generated SQL
+                let note = data.explanation;
+                if (data.attempts > 1) note += " (auto-corrected after " + data.attempts + " attempts)";
+                document.getElementById('sqlOutputBox').innerText = data.sql + "\n\n/* " + note + " */";
+
+                addHistory(questionText);
+                renderTable(data.results);
+
+            } catch (err) {
+                document.getElementById('sqlOutputBox').innerText = "-- Network error: " + err.message;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ---------- Results: table + chart ----------
+        let lastResults = [];
+        let currentView = 'table';
+        let chartInstance = null;
+
+        const PALETTE = ['#58a6ff', '#3fb950', '#f78166', '#d2a8ff', '#e3b341', '#79c0ff',
+                         '#ff7b72', '#56d364', '#a5d6ff', '#ffa657', '#bc8cff', '#f2cc60'];
+
+        function isNum(v) {
+            return v !== null && v !== undefined && v !== '' && typeof v !== 'boolean' && !isNaN(Number(v));
+        }
+
+        // A column is numeric if every non-null value is a number
+        function isNumericColumn(results, key) {
+            let seen = 0;
+            for (const row of results) {
+                const v = row[key];
+                if (v === null || v === undefined) continue;
+                if (!isNum(v)) return false;
+                seen++;
+            }
+            return seen > 0;
+        }
+
+        function looksLikeId(key) {
+            return /(^id$|_id$|^id_|id$)/i.test(key);
+        }
+
+        function setView(view) {
+            currentView = view;
+            document.getElementById('tabTable').classList.toggle('active', view === 'table');
+            document.getElementById('tabChart').classList.toggle('active', view === 'chart');
+            document.getElementById('tableView').style.display = view === 'table' ? '' : 'none';
+            document.getElementById('chartView').style.display = view === 'chart' ? 'flex' : 'none';
+            if (view === 'chart') drawChart();
+        }
+
+        // Fill the dropdowns and pick sensible defaults
+        function setupChartControls(results) {
+            const xSel = document.getElementById('chartX');
+            const ySel = document.getElementById('chartY');
+            xSel.innerHTML = '';
+            ySel.innerHTML = '';
+            if (!results || results.length === 0) return false;
+
+            const keys = Object.keys(results[0]);
+            const numeric = keys.filter(k => isNumericColumn(results, k));
+            const valueCols = numeric.filter(k => !looksLikeId(k));
+
+            keys.forEach(k => { xSel.innerHTML += `<option value="${esc(k)}">${esc(k)}</option>`; });
+            ySel.innerHTML += '<option value="__count__">Count of rows</option>';
+            numeric.forEach(k => { ySel.innerHTML += `<option value="${esc(k)}">${esc(k)}</option>`; });
+
+            // Default value column: first numeric column that is not an id
+            const yDefault = valueCols.length ? valueCols[0] : '__count__';
+            ySel.value = yDefault;
+
+            // Default label column: first non-numeric column, else first column that is not the value column
+            let xDefault = keys.find(k => !numeric.includes(k));
+            if (!xDefault) xDefault = keys.find(k => k !== yDefault) || keys[0];
+            xSel.value = xDefault;
+
+            // Worth charting automatically only when there is a real numeric column
+            return valueCols.length > 0 && results.length >= 2 && results.length <= 50;
+        }
+
+        function showChartMessage(msg) {
+            const m = document.getElementById('chartMsg');
+            m.innerText = msg;
+            m.style.display = msg ? 'flex' : 'none';
+            document.getElementById('chartCanvas').style.display = msg ? 'none' : 'block';
+        }
+
+        function drawChart() {
+            if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+
+            if (typeof Chart === 'undefined') {
+                showChartMessage('Chart library could not be loaded. Check your internet connection and refresh.');
+                return;
+            }
+            if (!lastResults || lastResults.length === 0) {
+                showChartMessage('Run a query first to see a chart.');
+                return;
+            }
+
+            const xKey = document.getElementById('chartX').value;
+            const yKey = document.getElementById('chartY').value;
+            const type = document.getElementById('chartType').value;
+
+            // Group rows by label: sum the values (or count rows)
+            const groups = new Map();
+            lastResults.slice(0, 200).forEach(row => {
+                const label = row[xKey] === null || row[xKey] === undefined ? 'NULL' : String(row[xKey]);
+                const add = yKey === '__count__' ? 1 : (isNum(row[yKey]) ? Number(row[yKey]) : 0);
+                groups.set(label, (groups.get(label) || 0) + add);
+            });
+
+            const labels = Array.from(groups.keys());
+            const values = Array.from(groups.values());
+
+            if (labels.length === 0) {
+                showChartMessage('Nothing to chart for this selection.');
+                return;
+            }
+            if (labels.length > 50 && (type === 'pie' || type === 'doughnut')) {
+                showChartMessage('Too many categories (' + labels.length + ') for a pie chart. Try Bar or Line.');
+                return;
+            }
+
+            showChartMessage('');
+
+            const isRound = type === 'pie' || type === 'doughnut';
+            const colors = labels.map((_, i) => PALETTE[i % PALETTE.length]);
+            const datasetLabel = yKey === '__count__' ? 'Count of rows' : yKey;
+
+            Chart.defaults.color = '#c9d1d9';
+            Chart.defaults.borderColor = '#30363d';
+
+            chartInstance = new Chart(document.getElementById('chartCanvas'), {
+                type: type,
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: datasetLabel,
+                        data: values,
+                        backgroundColor: isRound ? colors : (type === 'line' ? 'rgba(88,166,255,0.25)' : '#1f6feb'),
+                        borderColor: isRound ? '#161b22' : '#58a6ff',
+                        borderWidth: isRound ? 2 : (type === 'line' ? 2 : 0),
+                        fill: type === 'line',
+                        tension: 0.3,
+                        pointRadius: type === 'line' ? 4 : 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: isRound, position: 'right' },
+                        title: { display: true, text: datasetLabel + ' by ' + xKey, color: '#f0f6fc' }
+                    },
+                    scales: isRound ? {} : {
+                        x: { ticks: { maxRotation: 60 }, grid: { color: '#21262d' } },
+                        y: { beginAtZero: true, grid: { color: '#21262d' } }
+                    }
+                }
+            });
+        }
+
+        // Render dynamic table rows and columns, then prepare the chart
+        function renderTable(results) {
+            lastResults = results || [];
+            const thead = document.getElementById('tableHeader');
+            const tbody = document.getElementById('tableBody');
+            thead.innerHTML = '';
+            tbody.innerHTML = '';
+
+            if (!results || results.length === 0) {
+                thead.innerHTML = '<th>Result</th>';
+                tbody.innerHTML = '<tr><td style="color: #8b949e;">Query executed successfully, but returned 0 rows.</td></tr>';
+                setupChartControls([]);
+                setView('table');
+                return;
+            }
+
+            // Extract headers from first result keys
+            const keys = Object.keys(results[0]);
+            thead.innerHTML = keys.map(key => `<th>${esc(key)}</th>`).join('');
+
+            // Extract rows
+            let rowsHtml = '';
+            results.forEach(row => {
+                rowsHtml += '<tr>';
+                keys.forEach(key => {
+                    const val = row[key] !== null && row[key] !== undefined ? row[key] : 'NULL';
+                    rowsHtml += `<td>${esc(val)}</td>`;
+                });
+                rowsHtml += '</tr>';
+            });
+            tbody.innerHTML = rowsHtml;
+
+            // Open the chart automatically when the data looks chartable
+            const chartable = setupChartControls(results);
+            setView(chartable ? 'chart' : 'table');
+        }
+    </script>
+</body>
+</html>
